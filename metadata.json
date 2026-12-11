@@ -1,0 +1,6 @@
+{
+  "name": "SIMKENDIS UNS - Pemindai Struk BBM & Kendaraan Dinas",
+  "description": "Sistem peminjaman kendaraan dinas UNS dengan pemindaian struk SPBU dan memo berbasis Gemini AI secara presisi.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
