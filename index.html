@@ -1313,9 +1313,12 @@
             persistMaster(true); renderMaster(); toast(`Sumber memo "${targetName}" dihapus. Sinkronisasi database utama sedang diproses.`);
         }
 
+        const ADMIN_CLOUD_CACHE_KEY = 'simkendis_uns_admin_auth_hash_v1';
         let simkendisAdminMode = false;
         let simkendisAdminToken = '';
         let simkendisAdminEnvManaged = false;
+        let simkendisAuthBackend = 'auto'; // 'server' | 'cloud'
+        let simkendisCloudFailCount = 0;
 
         function togglePasswordVisibility(inputId, btn) {
             const el = $(inputId);
@@ -1326,15 +1329,117 @@
             if (icon) icon.className = show ? 'fa-solid fa-eye-slash text-xs' : 'fa-solid fa-eye text-xs';
         }
 
-        async function fetchAdminAuthStatus() {
-            const headers = simkendisAdminToken ? { 'Authorization': `Bearer ${simkendisAdminToken}` } : {};
-            const res = await fetch('/api/admin/status', { headers });
-            const json = await res.json().catch(() => ({}));
-            if (res.ok && json.ok) {
-                simkendisAdminEnvManaged = Boolean(json.envManaged);
-                return json;
+        function bytesToHex(bytes) {
+            return Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
+        }
+
+        function hexToBytes(hex) {
+            const clean = String(hex || '').replace(/[^0-9a-f]/gi, '');
+            const out = new Uint8Array(Math.floor(clean.length / 2));
+            for (let i = 0; i < out.length; i++) {
+                out[i] = parseInt(clean.slice(i * 2, i * 2 + 2), 16);
             }
-            return { configured: true, envManaged: false, authenticated: false };
+            return out;
+        }
+
+        function constantTimeHexEqual(a, b) {
+            if (typeof a !== 'string' || typeof b !== 'string' || !a || a.length !== b.length) return false;
+            let diff = 0;
+            for (let i = 0; i < a.length; i++) {
+                diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+            }
+            return diff === 0;
+        }
+
+        async function derivePbkdf2Hash(password, saltHex = '') {
+            if (!window.crypto?.subtle) {
+                throw new Error('Browser tidak mendukung Web Crypto untuk enkripsi password.');
+            }
+            const saltBytes = saltHex ? hexToBytes(saltHex) : window.crypto.getRandomValues(new Uint8Array(16));
+            const keyMaterial = await window.crypto.subtle.importKey(
+                'raw',
+                new TextEncoder().encode(password),
+                { name: 'PBKDF2' },
+                false,
+                ['deriveBits']
+            );
+            const derived = await window.crypto.subtle.deriveBits(
+                { name: 'PBKDF2', salt: saltBytes, iterations: 100000, hash: 'SHA-256' },
+                keyMaterial,
+                256
+            );
+            return {
+                algorithm: 'PBKDF2-SHA256',
+                iterations: 100000,
+                salt: bytesToHex(saltBytes),
+                hash: bytesToHex(new Uint8Array(derived))
+            };
+        }
+
+        async function readCloudAdminAuthRecord() {
+            let record = null;
+            try {
+                await window.SIMKENDIS_FIREBASE?.getIdToken?.().catch(() => null);
+                const cloudAuth = window.SIMKENDIS_FIREBASE?.getAdminAuth
+                    ? await window.SIMKENDIS_FIREBASE.getAdminAuth()
+                    : (await window.SIMKENDIS_FIREBASE?.getSettings?.())?.adminAuth;
+                if (cloudAuth && typeof cloudAuth.salt === 'string' && typeof cloudAuth.hash === 'string') {
+                    record = cloudAuth;
+                    try { localStorage.setItem(ADMIN_CLOUD_CACHE_KEY, JSON.stringify(cloudAuth)); } catch (_) {}
+                }
+            } catch (_) {}
+            if (!record) {
+                const cached = safeParse(ADMIN_CLOUD_CACHE_KEY, null);
+                if (cached && typeof cached.salt === 'string' && typeof cached.hash === 'string') {
+                    record = cached;
+                }
+            }
+            return record;
+        }
+
+        async function writeCloudAdminAuthRecord(record) {
+            try { localStorage.setItem(ADMIN_CLOUD_CACHE_KEY, JSON.stringify(record)); } catch (_) {}
+            if (window.SIMKENDIS_FIREBASE?.setAdminAuth) {
+                await window.SIMKENDIS_FIREBASE?.getIdToken?.().catch(() => null);
+                const saved = await window.SIMKENDIS_FIREBASE.setAdminAuth(record);
+                return Boolean(saved);
+            }
+            if (window.SIMKENDIS_FIREBASE?.getSettings && window.SIMKENDIS_FIREBASE?.setSettings) {
+                await window.SIMKENDIS_FIREBASE?.getIdToken?.().catch(() => null);
+                const all = (await window.SIMKENDIS_FIREBASE.getSettings().catch(() => null)) || {};
+                const saved = await window.SIMKENDIS_FIREBASE.setSettings({ ...all, adminAuth: record });
+                return Boolean(saved);
+            }
+            return false;
+        }
+
+        async function fetchAdminAuthStatus() {
+            try {
+                const headers = simkendisAdminToken && simkendisAuthBackend === 'server'
+                    ? { 'Authorization': `Bearer ${simkendisAdminToken}` }
+                    : {};
+                const res = await fetch('/api/admin/status', { headers });
+                const ct = (res.headers.get('content-type') || '').toLowerCase();
+                if (res.ok && ct.includes('application/json')) {
+                    const json = await res.json().catch(() => ({}));
+                    if (json && json.ok) {
+                        simkendisAuthBackend = 'server';
+                        simkendisAdminEnvManaged = Boolean(json.envManaged);
+                        return json;
+                    }
+                }
+            } catch (_) {}
+
+            simkendisAuthBackend = 'cloud';
+            simkendisAdminEnvManaged = false;
+            const cloudRecord = await readCloudAdminAuthRecord();
+            return {
+                ok: true,
+                backend: 'cloud',
+                configured: Boolean(cloudRecord),
+                envManaged: false,
+                authenticated: Boolean(simkendisAdminMode && simkendisAdminToken)
+            };
         }
 
         async function openAdminLogin(){
@@ -1347,7 +1452,7 @@
             $('admin-login-modal').classList.remove('hidden');
             $('admin-login-modal').classList.add('flex');
 
-            const status = await fetchAdminAuthStatus().catch(() => ({ configured: true }));
+            const status = await fetchAdminAuthStatus().catch(() => ({ configured: false }));
             const needsSetup = status && status.configured === false;
             $('admin-login-form').classList.toggle('hidden', needsSetup);
             $('admin-setup-form').classList.toggle('hidden', !needsSetup);
@@ -1382,26 +1487,49 @@
             submitBtn.disabled = true;
             submitBtn.textContent = 'Menyimpan…';
             try {
-                const res = await fetch('/api/admin/setup', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ newPassword: pw })
-                });
-                const json = await res.json().catch(() => ({}));
-                if (!res.ok || !json.ok || !json.token) {
-                    errEl.textContent = json.error || 'Gagal menyimpan password admin.';
+                if (simkendisAuthBackend === 'server') {
+                    const res = await fetch('/api/admin/setup', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ newPassword: pw })
+                    });
+                    const json = await res.json().catch(() => ({}));
+                    if (!res.ok || !json.ok || !json.token) {
+                        errEl.textContent = json.error || 'Gagal menyimpan password admin.';
+                        errEl.classList.remove('hidden');
+                        return;
+                    }
+                    simkendisAdminToken = json.token;
+                    simkendisAdminEnvManaged = Boolean(json.envManaged);
+                    simkendisAdminMode = true;
+                    closeAdminLogin();
+                    applyAdminModeUI();
+                    renderTable();
+                    toast('Password admin berhasil dibuat dan Mode Admin aktif.');
+                    return;
+                }
+
+                // Mode GitHub Pages / Firebase Cloud
+                const existing = await readCloudAdminAuthRecord();
+                if (existing) {
+                    errEl.textContent = 'Password admin sudah diatur sebelumnya. Silakan login.';
                     errEl.classList.remove('hidden');
                     return;
                 }
-                simkendisAdminToken = json.token;
-                simkendisAdminEnvManaged = Boolean(json.envManaged);
+                const hashed = await derivePbkdf2Hash(pw);
+                const record = { ...hashed, updatedAt: new Date().toISOString() };
+                const synced = await writeCloudAdminAuthRecord(record);
+                simkendisAdminToken = 'cloud-session';
+                simkendisAdminEnvManaged = false;
                 simkendisAdminMode = true;
                 closeAdminLogin();
                 applyAdminModeUI();
                 renderTable();
-                toast('Password admin berhasil dibuat dan Mode Admin aktif.');
-            } catch {
-                errEl.textContent = 'Gagal terhubung ke server.';
+                toast(synced
+                    ? 'Password admin berhasil disimpan ke Cloud dan Mode Admin aktif.'
+                    : 'Password admin tersimpan di browser ini dan Mode Admin aktif.');
+            } catch (err) {
+                errEl.textContent = err?.message || 'Gagal menyimpan password admin.';
                 errEl.classList.remove('hidden');
             } finally {
                 submitBtn.disabled = false;
@@ -1413,17 +1541,54 @@
             e.preventDefault();
             const errEl = $('admin-login-error');
             const submitBtn = $('admin-login-submit');
+            const password = $('admin-password-input').value;
             errEl.classList.add('hidden');
             submitBtn.disabled = true;
             submitBtn.textContent = 'Memeriksa…';
             try {
-                const res = await fetch('/api/admin/login', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ password: $('admin-password-input').value })
-                });
-                const json = await res.json().catch(() => ({}));
-                if (res.status === 409 && json.needsSetup) {
+                if (simkendisAuthBackend === 'server') {
+                    const res = await fetch('/api/admin/login', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ password })
+                    });
+                    const ct = (res.headers.get('content-type') || '').toLowerCase();
+                    if (ct.includes('application/json')) {
+                        const json = await res.json().catch(() => ({}));
+                        if (res.status === 409 && json.needsSetup) {
+                            $('admin-login-form').classList.add('hidden');
+                            $('admin-setup-form').classList.remove('hidden');
+                            $('admin-modal-title').textContent = 'Atur Password Admin';
+                            $('admin-modal-subtitle').textContent = 'Buat password admin awal untuk mengamankan Mode Admin.';
+                            setTimeout(() => $('admin-setup-password').focus(), 50);
+                            return;
+                        }
+                        if (!res.ok || !json.ok || !json.token) {
+                            errEl.textContent = json.error || 'Password tidak sesuai.';
+                            errEl.classList.remove('hidden');
+                            return;
+                        }
+                        simkendisAdminToken = json.token;
+                        simkendisAdminEnvManaged = Boolean(json.envManaged);
+                        simkendisAdminMode = true;
+                        closeAdminLogin();
+                        applyAdminModeUI();
+                        renderTable();
+                        toast('Mode Admin aktif.');
+                        return;
+                    }
+                    // Fallback jika ternyata static host (GitHub Pages)
+                    simkendisAuthBackend = 'cloud';
+                }
+
+                // Mode GitHub Pages / Firebase Cloud
+                if (simkendisCloudFailCount >= 10) {
+                    errEl.textContent = 'Terlalu banyak percobaan gagal. Muat ulang halaman untuk mencoba lagi.';
+                    errEl.classList.remove('hidden');
+                    return;
+                }
+                const record = await readCloudAdminAuthRecord();
+                if (!record) {
                     $('admin-login-form').classList.add('hidden');
                     $('admin-setup-form').classList.remove('hidden');
                     $('admin-modal-title').textContent = 'Atur Password Admin';
@@ -1431,20 +1596,23 @@
                     setTimeout(() => $('admin-setup-password').focus(), 50);
                     return;
                 }
-                if (!res.ok || !json.ok || !json.token) {
-                    errEl.textContent = json.error || 'Password tidak sesuai.';
+                const candidate = await derivePbkdf2Hash(password, record.salt);
+                if (!constantTimeHexEqual(candidate.hash, record.hash)) {
+                    simkendisCloudFailCount += 1;
+                    errEl.textContent = 'Password tidak sesuai.';
                     errEl.classList.remove('hidden');
                     return;
                 }
-                simkendisAdminToken = json.token;
-                simkendisAdminEnvManaged = Boolean(json.envManaged);
+                simkendisCloudFailCount = 0;
+                simkendisAdminToken = 'cloud-session';
+                simkendisAdminEnvManaged = false;
                 simkendisAdminMode = true;
                 closeAdminLogin();
                 applyAdminModeUI();
                 renderTable();
                 toast('Mode Admin aktif.');
-            } catch {
-                errEl.textContent = 'Gagal terhubung ke server.';
+            } catch (err) {
+                errEl.textContent = err?.message || 'Gagal memverifikasi login admin.';
                 errEl.classList.remove('hidden');
             } finally {
                 submitBtn.disabled = false;
@@ -1508,31 +1676,55 @@
             submitBtn.disabled = true;
             submitBtn.textContent = 'Menyimpan…';
             try {
-                const res = await fetch('/api/admin/change-password', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'Authorization': `Bearer ${simkendisAdminToken}`
-                    },
-                    body: JSON.stringify({ currentPassword, newPassword })
-                });
-                const json = await res.json().catch(() => ({}));
-                if (res.status === 401 && /Sesi/i.test(json.error || '')) {
+                if (simkendisAuthBackend === 'server') {
+                    const res = await fetch('/api/admin/change-password', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Authorization': `Bearer ${simkendisAdminToken}`
+                        },
+                        body: JSON.stringify({ currentPassword, newPassword })
+                    });
+                    const json = await res.json().catch(() => ({}));
+                    if (res.status === 401 && /Sesi/i.test(json.error || '')) {
+                        closeChangePasswordModal();
+                        logoutAdminMode();
+                        toast(json.error, true);
+                        return;
+                    }
+                    if (!res.ok || !json.ok) {
+                        errEl.textContent = json.error || 'Gagal memperbarui password.';
+                        errEl.classList.remove('hidden');
+                        return;
+                    }
+                    if (json.token) simkendisAdminToken = json.token;
                     closeChangePasswordModal();
-                    logoutAdminMode();
-                    toast(json.error, true);
+                    toast('Password admin berhasil diperbarui.');
                     return;
                 }
-                if (!res.ok || !json.ok) {
-                    errEl.textContent = json.error || 'Gagal memperbarui password.';
+
+                // Mode GitHub Pages / Firebase Cloud
+                const record = await readCloudAdminAuthRecord();
+                if (!record) {
+                    errEl.textContent = 'Data password admin tidak ditemukan.';
                     errEl.classList.remove('hidden');
                     return;
                 }
-                if (json.token) simkendisAdminToken = json.token;
+                const currentHash = await derivePbkdf2Hash(currentPassword, record.salt);
+                if (!constantTimeHexEqual(currentHash.hash, record.hash)) {
+                    errEl.textContent = 'Password saat ini tidak sesuai.';
+                    errEl.classList.remove('hidden');
+                    return;
+                }
+                const nextHashed = await derivePbkdf2Hash(newPassword);
+                const nextRecord = { ...nextHashed, updatedAt: new Date().toISOString() };
+                const synced = await writeCloudAdminAuthRecord(nextRecord);
                 closeChangePasswordModal();
-                toast('Password admin berhasil diperbarui.');
-            } catch {
-                errEl.textContent = 'Gagal terhubung ke server.';
+                toast(synced
+                    ? 'Password admin berhasil diperbarui dan disinkronkan ke Cloud.'
+                    : 'Password admin diperbarui di browser ini (gagal sinkronisasi ke Cloud).', !synced);
+            } catch (err) {
+                errEl.textContent = err?.message || 'Gagal memperbarui password.';
                 errEl.classList.remove('hidden');
             } finally {
                 submitBtn.disabled = false;
@@ -1785,8 +1977,18 @@
             const badge = $('gemini-api-badge');
             try {
                 const res = await fetch('/api/health');
+                const ct = (res.headers.get('content-type') || '').toLowerCase();
+                if (!res.ok || !ct.includes('application/json')) {
+                    if (badge) {
+                        badge.textContent = 'GitHub Pages · Gemini Worker';
+                        badge.className = 'text-[10px] px-2.5 py-0.5 rounded-full bg-sky-100 text-sky-800 font-bold';
+                    }
+                    setGeminiStatus('Mode GitHub Pages (statis): pemindaian Gemini AI otomatis melalui Cloudflare Worker.');
+                    if (notifyUser) toast('Berjalan di GitHub Pages: pemindaian Gemini AI menggunakan Cloudflare Worker.');
+                    return true;
+                }
                 const data = await res.json().catch(() => ({}));
-                if (res.ok && data.ok && data.geminiConfigured) {
+                if (data.ok && data.geminiConfigured) {
                     if (badge) {
                         badge.textContent = 'Gemini AI API Aktif';
                         badge.className = 'text-[10px] px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold';
@@ -1804,11 +2006,11 @@
                 return false;
             } catch (err) {
                 if (badge) {
-                    badge.textContent = 'Server AI Tidak Terjangkau';
-                    badge.className = 'text-[10px] px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-800 font-bold';
+                    badge.textContent = 'Mode Worker Gemini';
+                    badge.className = 'text-[10px] px-2.5 py-0.5 rounded-full bg-sky-100 text-sky-800 font-bold';
                 }
-                setGeminiStatus('Gagal memeriksa status server Gemini AI.', true);
-                if (notifyUser) toast('Gagal menghubungi server Gemini AI.', true);
+                setGeminiStatus('Server lokal tidak aktif; pemindaian Gemini AI dialihkan ke Cloudflare Worker.');
+                if (notifyUser) toast('Pemindaian Gemini AI dialihkan ke Cloudflare Worker.');
                 return false;
             }
         }
@@ -1947,6 +2149,12 @@
                     thinkingLevel
                 })
             });
+            const ct = (response.headers.get('content-type') || '').toLowerCase();
+            if (response.status === 404 || response.status === 405 || !ct.includes('application/json')) {
+                const err = new Error('Endpoint server tidak tersedia di hosting statis.');
+                err.isMissingEndpoint = true;
+                throw err;
+            }
             const payload = await response.json().catch(() => ({}));
             if (!response.ok || !payload.ok || !payload.result) {
                 throw new Error(payload?.error || `Server Gemini Scan HTTP ${response.status}`);
@@ -1997,6 +2205,9 @@
                         return payload.result;
                     } catch (err) {
                         scanErrorMsg = err.message || String(err);
+                        if (err.isMissingEndpoint) {
+                            break;
+                        }
                         if (attempt < maxAttempts && /503|429|padat|timeout|network/i.test(scanErrorMsg)) {
                             await new Promise(r => setTimeout(r, 900));
                             continue;
@@ -3627,6 +3838,15 @@
             async setSettings(data) {
                 const clean=window.sanitizeForFirebase?window.sanitizeForFirebase(data):data;
                 const r=await restWriteSafe(SIMKENDIS_CONFIG.databaseURL,SETTINGS_PATH,clean,getMainToken);
+                return r.ok?r.data:null;
+            },
+            async getAdminAuth() {
+                const r=await restReadSafe(SIMKENDIS_CONFIG.databaseURL,`${SETTINGS_PATH}/adminAuth`,getMainToken);
+                return r.ok?r.data:null;
+            },
+            async setAdminAuth(data) {
+                const clean=window.sanitizeForFirebase?window.sanitizeForFirebase(data):data;
+                const r=await restWriteSafe(SIMKENDIS_CONFIG.databaseURL,`${SETTINGS_PATH}/adminAuth`,clean,getMainToken);
                 return r.ok?r.data:null;
             },
             async saveMasterSettings(masterData) {
