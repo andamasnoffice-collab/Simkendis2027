@@ -122,6 +122,10 @@
                     <i class="fa-solid fa-database text-slate-900"></i>
                     <span>Master Data</span>
                 </button>
+                <button id="change-password-button" onclick="openChangePasswordModal()" class="hidden px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-white text-xs font-semibold transition flex items-center gap-1.5 backdrop-blur-sm active:scale-95" title="Ganti Password Admin">
+                    <i class="fa-solid fa-key text-amber-300"></i>
+                    <span class="hidden md:inline">Ganti Password</span>
+                </button>
                 <button id="admin-mode-button" onclick="openAdminLogin()" class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-white text-xs font-semibold transition flex items-center gap-2 backdrop-blur-sm active:scale-95">
                     <i class="fa-solid fa-lock text-amber-300"></i>
                     <span id="admin-mode-label">Mode Tamu</span>
@@ -412,37 +416,44 @@
 
             <!-- Panel Pengaturan AI Scan (Collapsible) -->
             <div id="gemini-settings-panel" class="hidden m-5 p-4 rounded-2xl border border-violet-200 bg-violet-50/90 space-y-3.5">
-                <div class="flex items-center justify-between gap-2 border-b border-violet-200/80 pb-2.5">
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-violet-200/80 pb-2.5">
                     <div class="flex items-center gap-2 text-violet-950 font-bold text-xs sm:text-sm">
                         <i class="fa-solid fa-wand-magic-sparkles text-violet-700"></i>
-                        <span>Konfigurasi AI Scan Struk & Memo</span>
+                        <span>Konfigurasi Gemini AI API (Tanpa OCR Lokal)</span>
                     </div>
-                    <span class="text-[10px] px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold">Server AI Aktif</span>
+                    <span id="gemini-api-badge" class="text-[10px] px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold">Gemini AI API Aktif</span>
                 </div>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                        <label class="block text-xs text-slate-700 font-bold mb-1">Model Gemini (Server-Side)</label>
+                        <label class="block text-xs text-slate-700 font-bold mb-1">Model Gemini AI (Server-Side)</label>
                         <select id="gemini-model" class="w-full px-3 py-2 rounded-xl border border-violet-200 bg-white text-xs font-semibold focus:ring-2 focus:ring-violet-500 outline-none">
-                            <option value="gemini-4-hydrogen">gemini-4-hydrogen (Akurasi Tinggi &amp; Cepat)</option>
+                            <option value="gemini-4-hydrogen">gemini-4-hydrogen (Utama · Akurasi Tinggi)</option>
+                            <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (Cepat &amp; Stabil)</option>
                         </select>
                     </div>
-                    <div class="flex items-end">
-                        <div class="w-full px-3 py-2 rounded-xl border border-violet-200 bg-white text-[11px] text-slate-600 font-medium">
-                            Deteksi otomatis: No. SPBU, Lokasi, Waktu, Produk, Harga/L, Volume, Total &amp; Plat Nomor.
-                        </div>
+                    <div>
+                        <label class="block text-xs text-slate-700 font-bold mb-1">Tingkat Presisi Analisis Nota</label>
+                        <select id="gemini-thinking-level" class="w-full px-3 py-2 rounded-xl border border-violet-200 bg-white text-xs font-semibold focus:ring-2 focus:ring-violet-500 outline-none">
+                            <option value="medium">Seimbang &amp; Akurat (Disarankan)</option>
+                            <option value="high">Presisi Ekstra (Untuk Nota Buram/Pudar)</option>
+                            <option value="low">Cepat</option>
+                        </select>
                     </div>
                 </div>
+                <div class="w-full px-3 py-2 rounded-xl border border-violet-200 bg-white text-[11px] text-slate-600 font-medium">
+                    Pemindaian menggunakan <b>Gemini AI API</b> (tanpa OCR lokal) untuk membaca No. SPBU, Lokasi, Waktu, Produk, Harga/L, Volume, Total &amp; Plat Nomor secara terstruktur.
+                </div>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-slate-700">
-                    <label class="flex items-center gap-2 font-medium cursor-pointer"><input type="checkbox" id="gemini-fallback" checked class="rounded text-violet-600 focus:ring-violet-500"> Gunakan OCR Lokal Fallback Otomatis</label>
-                    <label class="flex items-center gap-2 font-medium cursor-pointer"><input type="checkbox" id="gemini-retry" checked class="rounded text-violet-600 focus:ring-violet-500"> Ulangi otomatis bila koneksi lambat</label>
+                    <label class="flex items-center gap-2 font-medium cursor-pointer"><input type="checkbox" id="gemini-retry" checked class="rounded text-violet-600 focus:ring-violet-500"> Ulangi &amp; pakai Gemini cadangan otomatis bila padat</label>
                     <label class="flex items-center gap-2 font-medium cursor-pointer"><input type="checkbox" id="gemini-scan-receipt" checked class="rounded text-violet-600 focus:ring-violet-500"> AI Scan Struk BBM Otomatis</label>
                     <label class="flex items-center gap-2 font-medium cursor-pointer"><input type="checkbox" id="gemini-scan-memo" checked class="rounded text-violet-600 focus:ring-violet-500"> AI Scan Memo Pencairan</label>
                 </div>
                 <div class="flex flex-wrap gap-2 pt-1">
                     <button type="button" onclick="saveGeminiSettings()" class="px-3.5 py-1.5 rounded-xl bg-violet-700 hover:bg-violet-800 text-white text-xs font-bold transition shadow-sm">Simpan Setelan AI</button>
+                    <button type="button" onclick="checkGeminiHealth(true)" class="px-3.5 py-1.5 rounded-xl border border-emerald-300 bg-emerald-50 text-emerald-900 text-xs font-bold hover:bg-emerald-100 transition">Cek Status Gemini AI</button>
                     <button type="button" onclick="loadGeminiSettings()" class="px-3.5 py-1.5 rounded-xl border border-violet-300 bg-white text-violet-900 text-xs font-bold hover:bg-violet-50 transition">Muat dari Cloud</button>
                 </div>
-                <div id="gemini-status" class="text-[11px] font-medium text-violet-900 bg-white/90 px-3 py-2 rounded-xl border border-violet-200">AI Scan siap: mendukung file dari Bot Telegram (PDF / Foto Drive) maupun upload langsung.</div>
+                <div id="gemini-status" class="text-[11px] font-medium text-violet-900 bg-white/90 px-3 py-2 rounded-xl border border-violet-200">Gemini AI API siap: pembacaan nota &amp; memo langsung diproses oleh Gemini AI di server.</div>
             </div>
 
             <!-- Form Content Body -->
@@ -859,11 +870,16 @@
                 </div>
             </div>
 
-            <div class="px-6 py-3.5 bg-slate-50 border-t border-slate-200 flex justify-between items-center">
+            <div class="px-6 py-3.5 bg-slate-50 border-t border-slate-200 flex flex-wrap justify-between items-center gap-2">
                 <span class="text-[11px] text-slate-400 font-medium">Pengaturan otomatis disinkronkan ke Firebase</span>
-                <button onclick="closeMasterModal()" class="px-4 py-2 rounded-xl bg-slate-800 text-white text-xs font-semibold hover:bg-slate-700 transition">
-                    Selesai & Tutup
-                </button>
+                <div class="flex items-center gap-2">
+                    <button type="button" onclick="openChangePasswordModal()" class="px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-slate-700 text-xs font-bold hover:bg-slate-100 transition flex items-center gap-1.5">
+                        <i class="fa-solid fa-key text-amber-500"></i> Ganti Password
+                    </button>
+                    <button onclick="closeMasterModal()" class="px-4 py-2 rounded-xl bg-slate-800 text-white text-xs font-semibold hover:bg-slate-700 transition">
+                        Selesai & Tutup
+                    </button>
+                </div>
             </div>
         </div>
     </div>
@@ -888,24 +904,108 @@
         </div>
     </div>
 
-    <!-- Admin Login Modal -->
+    <!-- Admin Login / Initial Setup Modal -->
     <div id="admin-login-modal" class="fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-[70] hidden items-center justify-center p-4">
         <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-sm p-6 space-y-4 animate-fade-in">
             <div class="flex items-center gap-3">
-                <div class="w-12 h-12 rounded-2xl bg-amber-100 text-amber-800 flex items-center justify-center text-xl shadow-inner">
+                <div class="w-12 h-12 rounded-2xl bg-amber-100 text-amber-800 flex items-center justify-center text-xl shadow-inner shrink-0">
                     <i class="fa-solid fa-shield-halved"></i>
                 </div>
                 <div>
-                    <h3 class="font-extrabold text-slate-900 text-base">Masuk Mode Admin</h3>
-                    <p class="text-xs text-slate-500">Kelola master data, parameter BBM & buka kunci.</p>
+                    <h3 id="admin-modal-title" class="font-extrabold text-slate-900 text-base">Masuk Mode Admin</h3>
+                    <p id="admin-modal-subtitle" class="text-xs text-slate-500">Kelola master data, parameter BBM & buka kunci.</p>
                 </div>
             </div>
-            <form onsubmit="submitAdminLogin(event)" class="space-y-3">
-                <input id="admin-password-input" type="password" autocomplete="current-password" placeholder="Masukkan password admin" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-uns-blue outline-none" required>
+            <form id="admin-login-form" onsubmit="submitAdminLogin(event)" class="space-y-3">
+                <div class="relative">
+                    <input id="admin-password-input" type="password" autocomplete="current-password" placeholder="Masukkan password admin" class="w-full pl-3.5 pr-10 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-uns-blue outline-none" required>
+                    <button type="button" onclick="togglePasswordVisibility('admin-password-input', this)" aria-label="Tampilkan password" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 p-1">
+                        <i class="fa-solid fa-eye text-xs"></i>
+                    </button>
+                </div>
                 <p id="admin-login-error" class="hidden text-xs text-rose-600 font-bold">Password tidak sesuai.</p>
                 <div class="flex gap-2 pt-1">
                     <button type="button" onclick="closeAdminLogin()" class="flex-1 px-3 py-2 rounded-xl border border-slate-300 text-slate-700 text-xs font-bold hover:bg-slate-50">Batal</button>
-                    <button type="submit" class="flex-1 px-3 py-2 rounded-xl bg-uns-blue hover:bg-uns-light text-white font-bold text-xs shadow-sm">Masuk</button>
+                    <button id="admin-login-submit" type="submit" class="flex-1 px-3 py-2 rounded-xl bg-uns-blue hover:bg-uns-light text-white font-bold text-xs shadow-sm">Masuk</button>
+                </div>
+            </form>
+            <form id="admin-setup-form" onsubmit="submitAdminSetup(event)" class="hidden space-y-3">
+                <p class="text-xs text-slate-600 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
+                    Password admin belum diatur pada server. Buat password admin pertama kali untuk mengaktifkan Mode Admin.
+                </p>
+                <div class="relative">
+                    <input id="admin-setup-password" type="password" autocomplete="new-password" minlength="6" placeholder="Password admin baru (min. 6 karakter)" class="w-full pl-3.5 pr-10 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-uns-blue outline-none" required>
+                    <button type="button" onclick="togglePasswordVisibility('admin-setup-password', this)" aria-label="Tampilkan password" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 p-1">
+                        <i class="fa-solid fa-eye text-xs"></i>
+                    </button>
+                </div>
+                <div class="relative">
+                    <input id="admin-setup-confirm" type="password" autocomplete="new-password" minlength="6" placeholder="Konfirmasi password admin baru" class="w-full pl-3.5 pr-10 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-uns-blue outline-none" required>
+                    <button type="button" onclick="togglePasswordVisibility('admin-setup-confirm', this)" aria-label="Tampilkan password" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 p-1">
+                        <i class="fa-solid fa-eye text-xs"></i>
+                    </button>
+                </div>
+                <p id="admin-setup-error" class="hidden text-xs text-rose-600 font-bold"></p>
+                <div class="flex gap-2 pt-1">
+                    <button type="button" onclick="closeAdminLogin()" class="flex-1 px-3 py-2 rounded-xl border border-slate-300 text-slate-700 text-xs font-bold hover:bg-slate-50">Batal</button>
+                    <button id="admin-setup-submit" type="submit" class="flex-1 px-3 py-2 rounded-xl bg-uns-blue hover:bg-uns-light text-white font-bold text-xs shadow-sm">Simpan &amp; Masuk</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Change Admin Password Modal -->
+    <div id="change-password-modal" class="fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-[75] hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-sm p-6 space-y-4 animate-fade-in">
+            <div class="flex items-center justify-between gap-3">
+                <div class="flex items-center gap-3">
+                    <div class="w-11 h-11 rounded-2xl bg-blue-50 text-uns-blue flex items-center justify-center text-lg shadow-inner shrink-0">
+                        <i class="fa-solid fa-key"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-extrabold text-slate-900 text-base">Ganti Password Admin</h3>
+                        <p class="text-xs text-slate-500">Perbarui password untuk akses Mode Admin.</p>
+                    </div>
+                </div>
+                <button type="button" onclick="closeChangePasswordModal()" class="text-slate-400 hover:text-slate-700 w-8 h-8 rounded-lg hover:bg-slate-100 flex items-center justify-center transition">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div id="change-password-env-notice" class="hidden text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3.5 py-2.5">
+                Password admin sedang dikelola melalui variabel lingkungan <code class="font-mono font-bold">ADMIN_PASSCODE</code> di Settings &gt; Secrets. Ubah nilai secret tersebut untuk mengganti password.
+            </div>
+            <form id="change-password-form" onsubmit="submitChangePassword(event)" class="space-y-3">
+                <div>
+                    <label class="block text-[11px] font-bold text-slate-700 mb-1">Password Saat Ini</label>
+                    <div class="relative">
+                        <input id="cp-current-password" type="password" autocomplete="current-password" placeholder="Masukkan password saat ini" class="w-full pl-3.5 pr-10 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-uns-blue outline-none" required>
+                        <button type="button" onclick="togglePasswordVisibility('cp-current-password', this)" aria-label="Tampilkan password" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 p-1">
+                            <i class="fa-solid fa-eye text-xs"></i>
+                        </button>
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-[11px] font-bold text-slate-700 mb-1">Password Baru</label>
+                    <div class="relative">
+                        <input id="cp-new-password" type="password" autocomplete="new-password" minlength="6" placeholder="Minimal 6 karakter" class="w-full pl-3.5 pr-10 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-uns-blue outline-none" required>
+                        <button type="button" onclick="togglePasswordVisibility('cp-new-password', this)" aria-label="Tampilkan password" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 p-1">
+                            <i class="fa-solid fa-eye text-xs"></i>
+                        </button>
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-[11px] font-bold text-slate-700 mb-1">Konfirmasi Password Baru</label>
+                    <div class="relative">
+                        <input id="cp-confirm-password" type="password" autocomplete="new-password" minlength="6" placeholder="Ulangi password baru" class="w-full pl-3.5 pr-10 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-uns-blue outline-none" required>
+                        <button type="button" onclick="togglePasswordVisibility('cp-confirm-password', this)" aria-label="Tampilkan password" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 p-1">
+                            <i class="fa-solid fa-eye text-xs"></i>
+                        </button>
+                    </div>
+                </div>
+                <p id="change-password-error" class="hidden text-xs text-rose-600 font-bold"></p>
+                <div class="flex gap-2 pt-1">
+                    <button type="button" onclick="closeChangePasswordModal()" class="flex-1 px-3 py-2 rounded-xl border border-slate-300 text-slate-700 text-xs font-bold hover:bg-slate-50">Batal</button>
+                    <button id="cp-submit-btn" type="submit" class="flex-1 px-3 py-2 rounded-xl bg-uns-blue hover:bg-uns-light text-white font-bold text-xs shadow-sm">Simpan Password</button>
                 </div>
             </form>
         </div>
@@ -1213,14 +1313,256 @@
             persistMaster(true); renderMaster(); toast(`Sumber memo "${targetName}" dihapus. Sinkronisasi database utama sedang diproses.`);
         }
 
-        const SIMKENDIS_ADMIN_PASSWORD = 'SIMKENDIS2026';
         let simkendisAdminMode = false;
-        function openAdminLogin(){ if(simkendisAdminMode){logoutAdminMode();return;} $('admin-login-error').classList.add('hidden'); $('admin-password-input').value=''; $('admin-login-modal').classList.remove('hidden'); $('admin-login-modal').classList.add('flex'); setTimeout(()=>$('admin-password-input').focus(),50); }
+        let simkendisAdminToken = '';
+        let simkendisAdminEnvManaged = false;
+
+        function togglePasswordVisibility(inputId, btn) {
+            const el = $(inputId);
+            if (!el) return;
+            const show = el.type === 'password';
+            el.type = show ? 'text' : 'password';
+            const icon = btn?.querySelector('i');
+            if (icon) icon.className = show ? 'fa-solid fa-eye-slash text-xs' : 'fa-solid fa-eye text-xs';
+        }
+
+        async function fetchAdminAuthStatus() {
+            const headers = simkendisAdminToken ? { 'Authorization': `Bearer ${simkendisAdminToken}` } : {};
+            const res = await fetch('/api/admin/status', { headers });
+            const json = await res.json().catch(() => ({}));
+            if (res.ok && json.ok) {
+                simkendisAdminEnvManaged = Boolean(json.envManaged);
+                return json;
+            }
+            return { configured: true, envManaged: false, authenticated: false };
+        }
+
+        async function openAdminLogin(){
+            if(simkendisAdminMode){logoutAdminMode();return;}
+            $('admin-login-error').classList.add('hidden');
+            $('admin-setup-error').classList.add('hidden');
+            $('admin-password-input').value='';
+            $('admin-setup-password').value='';
+            $('admin-setup-confirm').value='';
+            $('admin-login-modal').classList.remove('hidden');
+            $('admin-login-modal').classList.add('flex');
+
+            const status = await fetchAdminAuthStatus().catch(() => ({ configured: true }));
+            const needsSetup = status && status.configured === false;
+            $('admin-login-form').classList.toggle('hidden', needsSetup);
+            $('admin-setup-form').classList.toggle('hidden', !needsSetup);
+            $('admin-modal-title').textContent = needsSetup ? 'Atur Password Admin' : 'Masuk Mode Admin';
+            $('admin-modal-subtitle').textContent = needsSetup
+                ? 'Buat password admin awal untuk mengamankan Mode Admin.'
+                : 'Kelola master data, parameter BBM & buka kunci.';
+            setTimeout(() => $(needsSetup ? 'admin-setup-password' : 'admin-password-input').focus(), 50);
+        }
+
         function closeAdminLogin(){ $('admin-login-modal').classList.add('hidden'); $('admin-login-modal').classList.remove('flex'); }
-        function submitAdminLogin(e){ e.preventDefault(); if($('admin-password-input').value !== SIMKENDIS_ADMIN_PASSWORD){$('admin-login-error').classList.remove('hidden');return;} simkendisAdminMode=true; closeAdminLogin(); applyAdminModeUI(); renderTable(); toast('Mode Admin aktif.'); }
-        function logoutAdminMode(){ simkendisAdminMode=false; closeMasterModal(); applyAdminModeUI(); renderTable(); toast('Kembali ke Mode Tamu.'); }
-        function applyAdminModeUI(){ const b=$('admin-mode-button'); b.innerHTML=simkendisAdminMode?'<i class="fa-solid fa-unlock text-emerald-300"></i><span id="admin-mode-label">Mode Admin · Keluar</span>':'<i class="fa-solid fa-lock text-amber-300"></i><span id="admin-mode-label">Mode Tamu</span>'; $('master-data-button').classList.toggle('hidden',!simkendisAdminMode); loadGeminiSettings(); }
-        function toggleGeminiSettingsPanel() { $('gemini-settings-panel').classList.toggle('hidden'); }
+
+        async function submitAdminSetup(e){
+            e.preventDefault();
+            const pw = $('admin-setup-password').value;
+            const confirmPw = $('admin-setup-confirm').value;
+            const errEl = $('admin-setup-error');
+            const submitBtn = $('admin-setup-submit');
+            errEl.classList.add('hidden');
+
+            if (pw.length < 6) {
+                errEl.textContent = 'Password minimal 6 karakter.';
+                errEl.classList.remove('hidden');
+                return;
+            }
+            if (pw !== confirmPw) {
+                errEl.textContent = 'Konfirmasi password tidak cocok.';
+                errEl.classList.remove('hidden');
+                return;
+            }
+
+            submitBtn.disabled = true;
+            submitBtn.textContent = 'Menyimpan…';
+            try {
+                const res = await fetch('/api/admin/setup', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ newPassword: pw })
+                });
+                const json = await res.json().catch(() => ({}));
+                if (!res.ok || !json.ok || !json.token) {
+                    errEl.textContent = json.error || 'Gagal menyimpan password admin.';
+                    errEl.classList.remove('hidden');
+                    return;
+                }
+                simkendisAdminToken = json.token;
+                simkendisAdminEnvManaged = Boolean(json.envManaged);
+                simkendisAdminMode = true;
+                closeAdminLogin();
+                applyAdminModeUI();
+                renderTable();
+                toast('Password admin berhasil dibuat dan Mode Admin aktif.');
+            } catch {
+                errEl.textContent = 'Gagal terhubung ke server.';
+                errEl.classList.remove('hidden');
+            } finally {
+                submitBtn.disabled = false;
+                submitBtn.textContent = 'Simpan & Masuk';
+            }
+        }
+
+        async function submitAdminLogin(e){
+            e.preventDefault();
+            const errEl = $('admin-login-error');
+            const submitBtn = $('admin-login-submit');
+            errEl.classList.add('hidden');
+            submitBtn.disabled = true;
+            submitBtn.textContent = 'Memeriksa…';
+            try {
+                const res = await fetch('/api/admin/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ password: $('admin-password-input').value })
+                });
+                const json = await res.json().catch(() => ({}));
+                if (res.status === 409 && json.needsSetup) {
+                    $('admin-login-form').classList.add('hidden');
+                    $('admin-setup-form').classList.remove('hidden');
+                    $('admin-modal-title').textContent = 'Atur Password Admin';
+                    $('admin-modal-subtitle').textContent = 'Buat password admin awal untuk mengamankan Mode Admin.';
+                    setTimeout(() => $('admin-setup-password').focus(), 50);
+                    return;
+                }
+                if (!res.ok || !json.ok || !json.token) {
+                    errEl.textContent = json.error || 'Password tidak sesuai.';
+                    errEl.classList.remove('hidden');
+                    return;
+                }
+                simkendisAdminToken = json.token;
+                simkendisAdminEnvManaged = Boolean(json.envManaged);
+                simkendisAdminMode = true;
+                closeAdminLogin();
+                applyAdminModeUI();
+                renderTable();
+                toast('Mode Admin aktif.');
+            } catch {
+                errEl.textContent = 'Gagal terhubung ke server.';
+                errEl.classList.remove('hidden');
+            } finally {
+                submitBtn.disabled = false;
+                submitBtn.textContent = 'Masuk';
+            }
+        }
+
+        async function openChangePasswordModal() {
+            if (!simkendisAdminMode || !simkendisAdminToken) {
+                toast('Masuk Mode Admin terlebih dahulu untuk mengganti password.', true);
+                return;
+            }
+            $('change-password-error').classList.add('hidden');
+            $('cp-current-password').value = '';
+            $('cp-new-password').value = '';
+            $('cp-confirm-password').value = '';
+            const status = await fetchAdminAuthStatus().catch(() => ({ envManaged: simkendisAdminEnvManaged, authenticated: true }));
+            if (status && status.authenticated === false) {
+                logoutAdminMode();
+                toast('Sesi Mode Admin telah berakhir. Silakan masuk kembali.', true);
+                return;
+            }
+            const envManaged = Boolean(status?.envManaged);
+            $('change-password-env-notice').classList.toggle('hidden', !envManaged);
+            $('change-password-form').classList.toggle('hidden', envManaged);
+            $('change-password-modal').classList.remove('hidden');
+            $('change-password-modal').classList.add('flex');
+            if (!envManaged) setTimeout(() => $('cp-current-password').focus(), 50);
+        }
+
+        function closeChangePasswordModal() {
+            $('change-password-modal').classList.add('hidden');
+            $('change-password-modal').classList.remove('flex');
+        }
+
+        async function submitChangePassword(e) {
+            e.preventDefault();
+            const currentPassword = $('cp-current-password').value;
+            const newPassword = $('cp-new-password').value;
+            const confirmPassword = $('cp-confirm-password').value;
+            const errEl = $('change-password-error');
+            const submitBtn = $('cp-submit-btn');
+            errEl.classList.add('hidden');
+
+            if (newPassword.length < 6) {
+                errEl.textContent = 'Password baru minimal 6 karakter.';
+                errEl.classList.remove('hidden');
+                return;
+            }
+            if (newPassword !== confirmPassword) {
+                errEl.textContent = 'Konfirmasi password baru tidak cocok.';
+                errEl.classList.remove('hidden');
+                return;
+            }
+            if (newPassword === currentPassword) {
+                errEl.textContent = 'Password baru harus berbeda dari password saat ini.';
+                errEl.classList.remove('hidden');
+                return;
+            }
+
+            submitBtn.disabled = true;
+            submitBtn.textContent = 'Menyimpan…';
+            try {
+                const res = await fetch('/api/admin/change-password', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${simkendisAdminToken}`
+                    },
+                    body: JSON.stringify({ currentPassword, newPassword })
+                });
+                const json = await res.json().catch(() => ({}));
+                if (res.status === 401 && /Sesi/i.test(json.error || '')) {
+                    closeChangePasswordModal();
+                    logoutAdminMode();
+                    toast(json.error, true);
+                    return;
+                }
+                if (!res.ok || !json.ok) {
+                    errEl.textContent = json.error || 'Gagal memperbarui password.';
+                    errEl.classList.remove('hidden');
+                    return;
+                }
+                if (json.token) simkendisAdminToken = json.token;
+                closeChangePasswordModal();
+                toast('Password admin berhasil diperbarui.');
+            } catch {
+                errEl.textContent = 'Gagal terhubung ke server.';
+                errEl.classList.remove('hidden');
+            } finally {
+                submitBtn.disabled = false;
+                submitBtn.textContent = 'Simpan Password';
+            }
+        }
+
+        function logoutAdminMode(){
+            simkendisAdminMode=false;
+            simkendisAdminToken='';
+            closeMasterModal();
+            closeChangePasswordModal();
+            applyAdminModeUI();
+            renderTable();
+            toast('Kembali ke Mode Tamu.');
+        }
+
+        function applyAdminModeUI(){
+            const b=$('admin-mode-button');
+            b.innerHTML=simkendisAdminMode?'<i class="fa-solid fa-unlock text-emerald-300"></i><span id="admin-mode-label">Mode Admin · Keluar</span>':'<i class="fa-solid fa-lock text-amber-300"></i><span id="admin-mode-label">Mode Tamu</span>';
+            $('master-data-button').classList.toggle('hidden',!simkendisAdminMode);
+            $('change-password-button').classList.toggle('hidden',!simkendisAdminMode);
+            loadGeminiSettings();
+        }
+        function toggleGeminiSettingsPanel() {
+            const panel = $('gemini-settings-panel');
+            if (!panel) return;
+            panel.classList.toggle('hidden');
+            if (!panel.classList.contains('hidden')) checkGeminiHealth(false);
+        }
         function openMasterModal(tab='bbm') { if(!simkendisAdminMode){toast('Masuk Mode Admin untuk membuka Master Data.',true);return;} $('master-modal').classList.remove('hidden'); $('master-modal').classList.add('flex'); renderMaster(); switchMasterTab(tab); }
         function closeMasterModal() { $('master-modal').classList.add('hidden'); $('master-modal').classList.remove('flex'); }
         function switchMasterTab(tab) {
@@ -1392,21 +1734,27 @@
             return {totalKm,liter,cost,tollCost:$('pakai-etoll').checked?(Number($('estimasi-etoll').value)||0):0};
         }
 
-        const VALID_GEMINI_MODELS = ['gemini-4-hydrogen'];
+        const VALID_GEMINI_MODELS = ['gemini-4-hydrogen', 'gemini-3.5-flash-lite'];
+        const VALID_THINKING_LEVELS = ['low', 'medium', 'high'];
         function normalizeGeminiModelName(modelName) {
             const clean = String(modelName || '').trim();
             return VALID_GEMINI_MODELS.includes(clean) ? clean : 'gemini-4-hydrogen';
         }
+        function normalizeThinkingLevel(level) {
+            const clean = String(level || '').trim().toLowerCase();
+            return VALID_THINKING_LEVELS.includes(clean) ? clean : 'medium';
+        }
 
         const SIMKENDIS_AI_DEFAULTS = {
             model: 'gemini-4-hydrogen',
-            fallbackEnabled: true,
+            thinkingLevel: 'medium',
             retryTransient: true,
             scanReceiptEnabled: true,
             scanMemoEnabled: true
         };
         let simkendisAiSettings = { ...SIMKENDIS_AI_DEFAULTS, ...(safeParse(AI_LOCAL_STORAGE_KEY, {})) };
         simkendisAiSettings.model = normalizeGeminiModelName(simkendisAiSettings.model);
+        simkendisAiSettings.thinkingLevel = normalizeThinkingLevel(simkendisAiSettings.thinkingLevel);
 
         function normalizePlateHelper(raw) {
             const cleaned = String(raw || '').toUpperCase().split('/')[0].replace(/[^A-Z0-9\s]/g, ' ').trim();
@@ -1433,19 +1781,53 @@
             };
         }
 
+        async function checkGeminiHealth(notifyUser = false) {
+            const badge = $('gemini-api-badge');
+            try {
+                const res = await fetch('/api/health');
+                const data = await res.json().catch(() => ({}));
+                if (res.ok && data.ok && data.geminiConfigured) {
+                    if (badge) {
+                        badge.textContent = 'Gemini AI API Aktif';
+                        badge.className = 'text-[10px] px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold';
+                    }
+                    setGeminiStatus(`Gemini AI API siap digunakan (Model utama: ${data.model || 'gemini-4-hydrogen'}).`);
+                    if (notifyUser) toast('Koneksi Gemini AI API aktif dan siap digunakan.');
+                    return true;
+                }
+                if (badge) {
+                    badge.textContent = 'API Key Belum Terpasang';
+                    badge.className = 'text-[10px] px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold';
+                }
+                setGeminiStatus('GEMINI_API_KEY belum terkonfigurasi pada Settings > Secrets.', true);
+                if (notifyUser) toast('GEMINI_API_KEY belum terkonfigurasi di Settings > Secrets.', true);
+                return false;
+            } catch (err) {
+                if (badge) {
+                    badge.textContent = 'Server AI Tidak Terjangkau';
+                    badge.className = 'text-[10px] px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-800 font-bold';
+                }
+                setGeminiStatus('Gagal memeriksa status server Gemini AI.', true);
+                if (notifyUser) toast('Gagal menghubungi server Gemini AI.', true);
+                return false;
+            }
+        }
+
         async function loadGeminiSettings() {
             try {
                 const localSaved = safeParse(AI_LOCAL_STORAGE_KEY, {});
                 const all = await window.SIMKENDIS_FIREBASE?.getSettings?.().catch(() => null);
                 const cloudAi = all?.ai || {};
                 const normalizedModel = normalizeGeminiModelName(cloudAi.model || localSaved.model || SIMKENDIS_AI_DEFAULTS.model);
+                const normalizedLevel = normalizeThinkingLevel(cloudAi.thinkingLevel || localSaved.thinkingLevel || SIMKENDIS_AI_DEFAULTS.thinkingLevel);
                 simkendisAiSettings = {
                     ...SIMKENDIS_AI_DEFAULTS,
                     ...cloudAi,
-                    model: normalizedModel
+                    model: normalizedModel,
+                    thinkingLevel: normalizedLevel
                 };
                 if ($('gemini-model')) $('gemini-model').value = simkendisAiSettings.model;
-                if ($('gemini-fallback')) $('gemini-fallback').checked = simkendisAiSettings.fallbackEnabled !== false;
+                if ($('gemini-thinking-level')) $('gemini-thinking-level').value = simkendisAiSettings.thinkingLevel;
                 if ($('gemini-retry')) $('gemini-retry').checked = simkendisAiSettings.retryTransient !== false;
                 if ($('gemini-scan-receipt')) $('gemini-scan-receipt').checked = simkendisAiSettings.scanReceiptEnabled !== false;
                 if ($('gemini-scan-memo')) $('gemini-scan-memo').checked = simkendisAiSettings.scanMemoEnabled !== false;
@@ -1457,9 +1839,10 @@
 
         async function saveGeminiSettings() {
             const normalizedModel = normalizeGeminiModelName($('gemini-model')?.value);
+            const normalizedLevel = normalizeThinkingLevel($('gemini-thinking-level')?.value);
             const next = {
                 model: normalizedModel,
-                fallbackEnabled: $('gemini-fallback')?.checked !== false,
+                thinkingLevel: normalizedLevel,
                 retryTransient: $('gemini-retry')?.checked !== false,
                 scanReceiptEnabled: $('gemini-scan-receipt')?.checked !== false,
                 scanMemoEnabled: $('gemini-scan-memo')?.checked !== false,
@@ -1472,11 +1855,11 @@
             try {
                 const all = await window.SIMKENDIS_FIREBASE?.getSettings?.() || {};
                 await window.SIMKENDIS_FIREBASE?.setSettings?.({ ...all, ai: next });
-                setGeminiStatus(`Pengaturan AI disimpan (${normalizedModel}).`);
-                toast('Pengaturan AI berhasil disimpan.');
+                setGeminiStatus(`Setelan Gemini AI disimpan (${normalizedModel}, presisi: ${normalizedLevel}).`);
+                toast('Pengaturan Gemini AI berhasil disimpan.');
             } catch (e) {
-                setGeminiStatus(`Pengaturan disimpan di browser ini (${normalizedModel}).`);
-                toast('Pengaturan AI disimpan di browser ini.');
+                setGeminiStatus(`Setelan disimpan di browser ini (${normalizedModel}, presisi: ${normalizedLevel}).`);
+                toast('Pengaturan Gemini AI disimpan di browser ini.');
             }
         }
 
@@ -1549,159 +1932,26 @@
             return null;
         }
 
-        async function callServerGeminiScan(mimeType, base64Data, kind) {
+        async function callServerGeminiScan({ mimeType = '', data = '', fileId = '', kind = 'receipt' }) {
+            const model = normalizeGeminiModelName($('gemini-model')?.value || simkendisAiSettings.model);
+            const thinkingLevel = normalizeThinkingLevel($('gemini-thinking-level')?.value || simkendisAiSettings.thinkingLevel);
             const response = await fetch('/api/scan', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     type: kind === 'memo' ? 'memo' : 'receipt',
                     mimeType,
-                    data: base64Data
+                    data,
+                    fileId,
+                    model,
+                    thinkingLevel
                 })
             });
             const payload = await response.json().catch(() => ({}));
             if (!response.ok || !payload.ok || !payload.result) {
-                throw new Error(payload?.error || `Server Scan HTTP ${response.status}`);
+                throw new Error(payload?.error || `Server Gemini Scan HTTP ${response.status}`);
             }
-            return payload.result;
-        }
-
-        function parseOcrTextSmart(rawText, kind) {
-            const text = String(rawText || '').replace(/\r/g, '\n');
-            if (kind === 'memo') {
-                const noMatch = text.match(/(?:Nomor\s*Ajuan|No\.?\s*Ajuan|Ajuan)\s*[:.]?\s*([0-9A-Z\s\/\-.]+)/i)
-                    || text.match(/([0-9]{3,8}\s*[\/\-]\s*[A-Z0-9.\-]+\s*[\/\-]\s*20\d{2})/i)
-                    || text.match(/(?:Nomor|No\.?)\s*[:.]?\s*([0-9]{1,6}\s*\/\s*UN27[^\s\n]*)/i)
-                    || text.match(/([0-9]{1,6}\/UN27[^\s\n]+)/i)
-                    || text.match(/(?:Nomor|No\.?)\s*[:.]?\s*([A-Z0-9./\-]{6,35})/i);
-
-                let nomorAjuan = '';
-                if (noMatch) {
-                    nomorAjuan = noMatch[1].trim().replace(/^[:.\s]+/, '').replace(/[\n\r].*$/, '').trim();
-                }
-
-                return {
-                    nomor_ajuan: nomorAjuan,
-                    confidence: nomorAjuan ? 'tinggi' : 'rendah',
-                    catatan: 'Hanya mengambil nomor ajuan memo.'
-                };
-            } else {
-                const mainBlock = text.split(/Anda menggunakan subsidi/i)[0] || text;
-                const lines = mainBlock.split('\n').map(l => l.trim()).filter(Boolean);
-
-                // 1. Nomor SPBU (misal 4557132 atau 44.571.01)
-                let nomorSpbu = '';
-                const spbuMatch = mainBlock.match(/\b([0-9]{2}[.]?[0-9]{3}[.]?[0-9]{2})\b/);
-                if (spbuMatch) nomorSpbu = spbuMatch[1].replace(/\./g, '');
-
-                // 2. Lokasi SPBU (baris SPBU + jalan)
-                let lokasiSpbu = '';
-                const spbuIdx = lines.findIndex(l => /SPBU|PERTAMINA/i.test(l) && !/^PERTAMINA$/i.test(l));
-                if (spbuIdx >= 0) {
-                    const addrParts = [lines[spbuIdx]];
-                    if (lines[spbuIdx + 1] && !/Shift|No\.?\s*Trans|Waktu/i.test(lines[spbuIdx + 1])) {
-                        addrParts.push(lines[spbuIdx + 1]);
-                    }
-                    lokasiSpbu = addrParts.join(', ');
-                }
-
-                // 3. Produk & Harga/Liter
-                let namaProduk = '';
-                const prodMatch = mainBlock.match(/(?:Nama\s*Produk|Produk)\s*[:.]?\s*([A-Z0-9\s\-]{3,25})/i)
-                    || mainBlock.match(/\b(PERTAMAX\s*TURBO|PERTAMAX|PERTALITE|PERTAMINA\s*DEX|DEXLITE|BIOSOLAR|SOLAR|SHELL\s*[A-Z]+)\b/i);
-                if (prodMatch) namaProduk = prodMatch[1].trim().toUpperCase();
-
-                let hargaPerLiter = 0;
-                const hargaMatch = mainBlock.match(/(?:Harga\s*\/\s*Liter|Harga\s*Satuan|Harga)\s*[:.]?\s*(?:Rp\.?\s*)?([0-9]{1,3}(?:[.,][0-9]{3})+)/i);
-                if (hargaMatch) hargaPerLiter = Number(hargaMatch[1].replace(/[^0-9]/g, '')) || 0;
-
-                // 4. Total Harga (Nominal)
-                let nominal = 0;
-                const totalLine = mainBlock.match(/(?:Total\s*Harga|Total\s*Bayar|Jumlah|Total|Tunai|Cash)\s*[:.]?\s*(?:Rp\.?\s*)?([0-9]{1,3}(?:[.,][0-9]{3})+)/i);
-                if (totalLine) {
-                    nominal = Number(totalLine[1].replace(/[^0-9]/g, '')) || 0;
-                } else {
-                    const allAmounts = [...mainBlock.matchAll(/(?:Rp\.?\s*)?([0-9]{1,3}(?:[.,][0-9]{3})+)/g)]
-                        .map(m => Number(m[1].replace(/[^0-9]/g, '')) || 0)
-                        .filter(n => n >= 10000 && n <= 15000000 && n !== hargaPerLiter && n !== 14612 && n !== 8101);
-                    if (allAmounts.length) nominal = Math.max(...allAmounts);
-                }
-
-                // 5. Nomor Transaksi
-                let noTransaksi = '';
-                const transMatch = mainBlock.match(/No\.?\s*Trans(?:aksi)?\s*[:.#]?\s*([0-9]{4,10})/i)
-                    || mainBlock.match(/(?:No\.?\s*Trans(?:aksi)?|No\.?\s*Trx|Receipt\s*No|Trace\s*No)\s*[:.#]?\s*([A-Za-z0-9\/\-_]+)/i);
-                if (transMatch) noTransaksi = transMatch[1].trim();
-
-                // 6. Volume Liter
-                let volumeLiter = '';
-                const volMatch = mainBlock.match(/Volume\s*[:.]?\s*(?:\([A-Za-z]\))?\s*([0-9]{1,3}[.,][0-9]{1,3})/i)
-                    || mainBlock.match(/(?:Liter|Vol|Jumlah\s*Liter)\s*(?:\([Ll]\))?\s*[:.]?\s*([0-9]{1,3}[.,][0-9]{1,3})/i)
-                    || mainBlock.match(/([0-9]{1,3}[.,][0-9]{2,3})\s*(?:L|Liter)\b/i);
-                if (volMatch) volumeLiter = volMatch[1].replace(',', '.');
-
-                // 7. Waktu & Tanggal Transaksi
-                let formattedDate = '';
-                let waktuTanggal = '';
-                const fullWaktu = mainBlock.match(/Waktu\s*[:.]?\s*(\d{1,2}[/-]\d{1,2}[/-]20\d{2}(?:\s+\d{1,2}:\d{2}(?::\d{2})?)?)/i);
-                if (fullWaktu) waktuTanggal = fullWaktu[1].trim();
-                const waktuMatch = mainBlock.match(/Waktu\s*[:.]?\s*(\d{1,2})[/-](\d{1,2})[/-](20\d{2})/i)
-                    || mainBlock.match(/\b(\d{1,2})[/-](\d{1,2})[/-](20\d{2})\b/)
-                    || mainBlock.match(/\b(20\d{2})[/-](\d{1,2})[/-](\d{1,2})\b/);
-                if (waktuMatch) {
-                    if (waktuMatch[1].length === 4) {
-                        formattedDate = `${waktuMatch[1]}-${waktuMatch[2].padStart(2,'0')}-${waktuMatch[3].padStart(2,'0')}`;
-                    } else {
-                        formattedDate = `${waktuMatch[3]}-${waktuMatch[2].padStart(2,'0')}-${waktuMatch[1].padStart(2,'0')}`;
-                    }
-                }
-
-                // 8. Plat Nomor (contoh: AD1150XA / 314131 atau AD7741A)
-                let plate = '';
-                const plateMatch = mainBlock.match(/\b(AD|B|AB|AA|H|G|K|R|AE|AG|L|W|N|S|D|F|T|E|Z)\s*([0-9]{1,4})\s*([A-Z]{1,3})\b/i);
-                if (plateMatch) {
-                    plate = `${plateMatch[1].toUpperCase()} ${plateMatch[2]} ${plateMatch[3].toUpperCase()}`;
-                }
-
-                return {
-                    nomor_spbu: nomorSpbu,
-                    lokasi_spbu: lokasiSpbu,
-                    waktu_tanggal: waktuTanggal,
-                    tanggal: formattedDate,
-                    no_transaksi: noTransaksi,
-                    nama_produk: namaProduk,
-                    harga_per_liter: hargaPerLiter,
-                    volume_liter: volumeLiter,
-                    total_harga: nominal,
-                    nominal,
-                    plat_nomor: plate,
-                    confidence: (noTransaksi || nominal > 0) ? 'sedang (OCR Lokal)' : 'rendah',
-                    catatan: 'Diekstrak otomatis via OCR Lokal.'
-                };
-            }
-        }
-
-        let tesseractPromise = null;
-        function loadTesseractJs() {
-            if (window.Tesseract) return Promise.resolve(window.Tesseract);
-            if (tesseractPromise) return tesseractPromise;
-            tesseractPromise = new Promise((resolve, reject) => {
-                const s = document.createElement('script');
-                s.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
-                s.onload = () => resolve(window.Tesseract);
-                s.onerror = () => reject(new Error('Gagal memuat pustaka OCR lokal.'));
-                document.head.appendChild(s);
-            });
-            return tesseractPromise;
-        }
-
-        async function runLocalOcrFallback(dataUrl, kind) {
-            setGeminiStatus('Menjalankan pemindaian OCR Lokal pada dokumen…');
-            const TesseractLib = await loadTesseractJs();
-            const result = await TesseractLib.recognize(dataUrl, 'ind+eng');
-            const text = result?.data?.text || '';
-            if (!text.trim()) throw new Error('Teks tidak terbaca dari gambar.');
-            return parseOcrTextSmart(text, kind);
+            return payload;
         }
 
         async function geminiExtractUniversal({ localDataUrl, driveRef, mimeType = '', kind = 'receipt', existingScan = null }) {
@@ -1716,7 +1966,7 @@
             if (existingScan && typeof existingScan === 'object') {
                 const hasFullReceipt = (existingScan.nomor_spbu || existingScan.lokasi_spbu) && (existingScan.tanggal || existingScan.tanggal_transaksi) && (existingScan.volume_liter || existingScan.volume) && (Number(existingScan.total_harga || existingScan.nominal) > 0);
                 if (hasFullReceipt) {
-                    setGeminiStatus('Menggunakan hasil scan AI lengkap yang tersimpan.');
+                    setGeminiStatus('Menggunakan hasil scan Gemini AI yang tersimpan.');
                     return existingScan;
                 }
             }
@@ -1725,26 +1975,39 @@
             const fileId = simkendisDriveId(driveRef);
             let scanErrorMsg = '';
 
-            // Prioritas 1: Server-side Gemini API (/api/scan) untuk ekstraksi terstruktur & akurat
+            // Prioritas 1: Ambil pratinjau Drive jika file belum ada di browser, lalu pindai lewat Server Gemini API (/api/scan)
             if (!workingDataUrl && fileId) {
-                setGeminiStatus('Mengambil pratinjau dokumen dari Google Drive untuk pemindaian Gemini…');
+                setGeminiStatus('Mengambil dokumen dari Google Drive untuk pemindaian Gemini AI…');
                 workingDataUrl = await fetchDriveFileAsDataUrl(fileId);
             }
 
-            if (workingDataUrl) {
-                try {
-                    const file = dataUrlParts(workingDataUrl);
-                    setGeminiStatus('Memindai dokumen dengan Gemini AI…');
-                    const result = await callServerGeminiScan(file.mimeType, file.data, kind);
-                    setGeminiStatus('Scan Gemini AI selesai dengan akurat.');
-                    return result;
-                } catch (err) {
-                    scanErrorMsg = err.message || String(err);
-                    console.warn('Server /api/scan gagal, mencoba fallback:', scanErrorMsg);
+            if (workingDataUrl || fileId) {
+                const maxAttempts = simkendisAiSettings.retryTransient !== false ? 2 : 1;
+                for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+                    try {
+                        const file = workingDataUrl ? dataUrlParts(workingDataUrl) : { mimeType: mimeType || 'image/jpeg', data: '' };
+                        setGeminiStatus(attempt > 1 ? 'Mengulang pemindaian dengan Gemini AI API…' : 'Memindai dokumen dengan Gemini AI API…');
+                        const payload = await callServerGeminiScan({
+                            mimeType: file.mimeType,
+                            data: file.data,
+                            fileId: file.data ? '' : fileId,
+                            kind
+                        });
+                        setGeminiStatus(`Scan Gemini AI selesai akurat (${payload.model || 'gemini-4-hydrogen'}).`);
+                        return payload.result;
+                    } catch (err) {
+                        scanErrorMsg = err.message || String(err);
+                        if (attempt < maxAttempts && /503|429|padat|timeout|network/i.test(scanErrorMsg)) {
+                            await new Promise(r => setTimeout(r, 900));
+                            continue;
+                        }
+                        console.warn('Server /api/scan gagal:', scanErrorMsg);
+                        break;
+                    }
                 }
             }
 
-            // Prioritas 2: Cloudflare Worker (jika file Drive tidak bisa ditarik langsung)
+            // Prioritas 2: Cloudflare Worker Gemini (hanya bila file Drive privat tidak bisa diunduh langsung)
             const token = await window.SIMKENDIS_FIREBASE?.getIdToken?.().catch(() => null);
             try {
                 if (workingDataUrl) {
@@ -1758,12 +2021,12 @@
                     });
                     const payload = await response.json().catch(() => ({}));
                     if (response.ok && payload.ok && payload.result) {
-                        setGeminiStatus('Scan AI selesai melalui Worker.');
+                        setGeminiStatus('Scan Gemini AI selesai melalui Worker.');
                         return payload.result;
                     }
                     scanErrorMsg = payload.error || scanErrorMsg;
                 } else if (fileId) {
-                    setGeminiStatus('Memindai lampiran Google Drive melalui Worker…');
+                    setGeminiStatus('Memindai lampiran Google Drive melalui Gemini Worker…');
                     const headers = { 'Content-Type': 'application/json' };
                     if (token) headers['Authorization'] = 'Bearer ' + token;
                     const response = await fetch(SIMKENDIS_WORKER_URL + '/scan-drive', {
@@ -1773,7 +2036,7 @@
                     });
                     const payload = await response.json().catch(() => ({}));
                     if (response.ok && payload.ok && payload.result) {
-                        setGeminiStatus('Scan lampiran Google Drive selesai.');
+                        setGeminiStatus('Scan Gemini lampiran Google Drive selesai.');
                         return payload.result;
                     }
                     scanErrorMsg = payload.error || scanErrorMsg;
@@ -1782,18 +2045,7 @@
                 scanErrorMsg = scanErrorMsg || err.message || String(err);
             }
 
-            // Prioritas 3: OCR Lokal Fallback
-            if (workingDataUrl && /^data:image\//i.test(workingDataUrl) && simkendisAiSettings.fallbackEnabled !== false) {
-                try {
-                    const ocrResult = await runLocalOcrFallback(workingDataUrl, kind);
-                    setGeminiStatus(`Scan selesai via OCR Lokal (${ocrResult.confidence}). Periksa hasil sebelum menyimpan.`);
-                    return ocrResult;
-                } catch (ocrErr) {
-                    console.warn('OCR lokal gagal:', ocrErr);
-                }
-            }
-
-            throw new Error(scanErrorMsg || 'Dokumen tidak dapat dipindai. Pastikan file gambar/PDF jelas.');
+            throw new Error(scanErrorMsg || 'Pemindaian Gemini AI gagal. Pastikan file jelas dan koneksi aktif.');
         }
 
         async function scanMemoWithGemini() {
@@ -2272,7 +2524,7 @@
                 renderFormStrukItems();
 
                 const processed = await makeScannedImage(f, rawDataUrl).catch(() => ({
-                    file, dataUrl: rawDataUrl, scanned: false
+                    file: f, dataUrl: rawDataUrl, scanned: false
                 }));
                 const uploadFile = processed.file;
                 const localDataUrl = processed.dataUrl || rawDataUrl;
